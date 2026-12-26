@@ -18,7 +18,11 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'greetings/greeting.dart' as _izw8z7ou;
+import 'scores/score.dart' as _i5mitje3;
+import 'scores/score_validation_exception.dart' as _i9vb2olb;
 export 'greetings/greeting.dart';
+export 'scores/score.dart';
+export 'scores/score_validation_exception.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
     implements _is.DatabaseProtocolDeserializationProvider {
@@ -34,14 +38,22 @@ class Protocol extends _is.DatabaseSerializationManager
         this,
         types: const [
           _is.getType<_izw8z7ou.Greeting>,
+          _is.getType<_i5mitje3.Score>,
+          _is.getType<_i9vb2olb.ScoreValidationException>,
           _is.getType<_izw8z7ou.Greeting?>,
+          _is.getType<_i5mitje3.Score?>,
+          _is.getType<_i9vb2olb.ScoreValidationException?>,
         ],
         modules: const [
           _iais.Protocol.new,
           _iacs.Protocol.new,
           _isp.Protocol.new,
         ],
-        classNames: const ['Greeting'],
+        classNames: const [
+          'Greeting',
+          'Score',
+          'ScoreValidationException',
+        ],
       );
 
   static List<_isp.TableDefinition> get targetTableDefinitions => [
@@ -51,7 +63,44 @@ class Protocol extends _is.DatabaseSerializationManager
     ..._isp.Protocol.targetTableDefinitions,
   ];
 
-  static List<_isp.TableDefinition> get _ownTableDefinitions => [];
+  static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'score',
+      dartName: 'Score',
+      schema: 'public',
+      module: 'shake_quest',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'nickname',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'score',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [],
+      managed: true,
+    ),
+  ];
 
   static String? getClassNameFromObjectJson(dynamic data) =>
       _is.ProtocolDeserialization.readClassName(data);
@@ -80,8 +129,23 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
+    if (t == _i5mitje3.Score) {
+      return _i5mitje3.Score.fromJson(data) as T;
+    }
+    if (t == _i9vb2olb.ScoreValidationException) {
+      return _i9vb2olb.ScoreValidationException.fromJson(data) as T;
+    }
     if (t == _is.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i5mitje3.Score?>()) {
+      return (data != null ? _i5mitje3.Score.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i9vb2olb.ScoreValidationException?>()) {
+      return (data != null
+              ? _i9vb2olb.ScoreValidationException.fromJson(data)
+              : null)
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -99,6 +163,8 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _izw8z7ou.Greeting => 'Greeting',
+      _i5mitje3.Score => 'Score',
+      _i9vb2olb.ScoreValidationException => 'ScoreValidationException',
       _ => null,
     };
   }
@@ -115,6 +181,10 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _izw8z7ou.Greeting():
         return 'Greeting';
+      case _i5mitje3.Score():
+        return 'Score';
+      case _i9vb2olb.ScoreValidationException():
+        return 'ScoreValidationException';
     }
     className = _iais.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -143,6 +213,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
+    }
+    if (dataClassName == 'Score') {
+      return deserialize<_i5mitje3.Score>(data['data']);
+    }
+    if (dataClassName == 'ScoreValidationException') {
+      return deserialize<_i9vb2olb.ScoreValidationException>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iais.Protocol().deserializeByClassName({
@@ -189,6 +265,10 @@ class Protocol extends _is.DatabaseSerializationManager
       if (table != null) {
         return table;
       }
+    }
+    switch (t) {
+      case _i5mitje3.Score:
+        return _i5mitje3.Score.t;
     }
     return null;
   }

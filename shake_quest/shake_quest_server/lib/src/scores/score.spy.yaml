@@ -1,0 +1,10 @@
+### A saved ShakeQuest round score.
+class: Score
+table: score
+fields:
+  ### Trimmed player nickname (2 to 20 characters).
+  nickname: String
+  ### Number of counted shakes in a 10-second round.
+  score: int
+  ### Server timestamp when the score was recorded (UTC).
+  createdAt: DateTime

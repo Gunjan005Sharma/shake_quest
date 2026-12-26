@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import 'package:shake_quest_client/shake_quest_client.dart';
 
+import '../client.dart';
 import '../game/shake_detector.dart';
+import 'nickname_provider.dart';
 
 const int shakeCountdownSeconds = 3;
 const Duration shakeRoundDuration = Duration(seconds: 10);
@@ -19,6 +22,9 @@ const String motionSensorErrorMessage =
     'Motion sensors could not be started in this browser. Open ShakeQuest '
     'over HTTPS in Chrome on an Android phone and try again.';
 
+const String genericSaveErrorMessage =
+    'Could not save your score. Check your connection and try again.';
+
 enum ShakeGamePhase {
   ready,
   countdown,
@@ -26,6 +32,19 @@ enum ShakeGamePhase {
   finished,
   noMotionData,
 }
+
+enum ScoreSubmissionStatus {
+  idle,
+  saving,
+  saved,
+  error,
+}
+
+typedef ScoreSubmitter =
+    Future<Score> Function({
+      required String nickname,
+      required int score,
+    });
 
 class ShakeGameState {
   const ShakeGameState({
@@ -36,6 +55,9 @@ class ShakeGameState {
     this.hasMotionData = false,
     this.liveIntensity = 0,
     this.motionErrorMessage,
+    this.submissionStatus = ScoreSubmissionStatus.idle,
+    this.submissionError,
+    this.roundId = 0,
   });
 
   final ShakeGamePhase phase;
@@ -48,6 +70,9 @@ class ShakeGameState {
   final double liveIntensity;
 
   final String? motionErrorMessage;
+  final ScoreSubmissionStatus submissionStatus;
+  final String? submissionError;
+  final int roundId;
 
   ShakeGameState copyWith({
     ShakeGamePhase? phase,
@@ -58,6 +83,10 @@ class ShakeGameState {
     double? liveIntensity,
     String? motionErrorMessage,
     bool clearErrorMessage = false,
+    ScoreSubmissionStatus? submissionStatus,
+    String? submissionError,
+    bool clearSubmissionError = false,
+    int? roundId,
   }) {
     return ShakeGameState(
       phase: phase ?? this.phase,
@@ -69,6 +98,11 @@ class ShakeGameState {
       motionErrorMessage: clearErrorMessage
           ? null
           : (motionErrorMessage ?? this.motionErrorMessage),
+      submissionStatus: submissionStatus ?? this.submissionStatus,
+      submissionError: clearSubmissionError
+          ? null
+          : (submissionError ?? this.submissionError),
+      roundId: roundId ?? this.roundId,
     );
   }
 }
@@ -84,6 +118,16 @@ final accelerometerStreamProvider = Provider<Stream<AccelerometerEvent>>(
   ),
 );
 
+/// Submits a finished round score to the Serverpod backend.
+final scoreSubmitterProvider = Provider<ScoreSubmitter>(
+  (ref) => ({required String nickname, required int score}) {
+    return client.score.submitScore(
+      nickname: nickname,
+      score: score,
+    );
+  },
+);
+
 class ShakeGameNotifier extends Notifier<ShakeGameState> {
   final ShakeDetector _detector = ShakeDetector();
 
@@ -91,11 +135,13 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
   Timer? _countdownTimer;
   Timer? _gameTimer;
   Timer? _noMotionTimer;
+  int _roundId = 0;
   bool _disposed = false;
 
   @override
   ShakeGameState build() {
     _disposed = false;
+    _roundId = 0;
     ref.onDispose(() {
       _disposed = true;
       _cancelAll();
@@ -108,14 +154,17 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
   void startGame() {
     _cancelAll();
     _detector.reset();
+    _roundId += 1;
 
-    state = const ShakeGameState(
+    state = ShakeGameState(
       phase: ShakeGamePhase.countdown,
       countdownRemaining: shakeCountdownSeconds,
       timeRemaining: shakeRoundDuration,
       shakeCount: 0,
       hasMotionData: false,
       liveIntensity: 0,
+      submissionStatus: ScoreSubmissionStatus.idle,
+      roundId: _roundId,
     );
 
     _listenToSensor();
@@ -137,11 +186,21 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
     });
   }
 
+  /// Retries submitting the current finished round's score after an error.
+  void retryScoreSubmission() {
+    if (state.phase != ShakeGamePhase.finished ||
+        state.submissionStatus != ScoreSubmissionStatus.error) {
+      return;
+    }
+    unawaited(_submitCurrentScore());
+  }
+
   /// Stops active sensor listeners and timers and returns to the ready state.
   void stopAndReset() {
     _cancelAll();
     _detector.reset();
-    state = const ShakeGameState();
+    _roundId += 1;
+    state = ShakeGameState(roundId: _roundId);
   }
 
   void _listenToSensor() {
@@ -208,6 +267,8 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       shakeCount: 0,
       liveIntensity: 0,
       clearErrorMessage: true,
+      submissionStatus: ScoreSubmissionStatus.idle,
+      clearSubmissionError: true,
     );
 
     if (!state.hasMotionData) {
@@ -251,6 +312,8 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
         timeRemaining: Duration.zero,
         liveIntensity: 0,
         motionErrorMessage: noMotionDataMessage,
+        submissionStatus: ScoreSubmissionStatus.idle,
+        clearSubmissionError: true,
       );
       return;
     }
@@ -259,7 +322,73 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       phase: ShakeGamePhase.finished,
       timeRemaining: Duration.zero,
       liveIntensity: 0,
+      submissionStatus: ScoreSubmissionStatus.idle,
+      clearSubmissionError: true,
     );
+    unawaited(_submitCurrentScore());
+  }
+
+  Future<void> _submitCurrentScore() async {
+    if (_disposed || state.phase != ShakeGamePhase.finished) {
+      return;
+    }
+    if (state.submissionStatus == ScoreSubmissionStatus.saving ||
+        state.submissionStatus == ScoreSubmissionStatus.saved) {
+      return;
+    }
+
+    final nickname = ref.read(nicknameProvider);
+    if (nickname == null || nickname.trim().isEmpty) {
+      state = state.copyWith(
+        submissionStatus: ScoreSubmissionStatus.error,
+        submissionError: 'Missing player nickname.',
+      );
+      return;
+    }
+
+    final currentRoundId = state.roundId;
+    final currentScore = state.shakeCount;
+
+    state = state.copyWith(
+      submissionStatus: ScoreSubmissionStatus.saving,
+      clearSubmissionError: true,
+    );
+
+    try {
+      await ref.read(scoreSubmitterProvider)(
+        nickname: nickname,
+        score: currentScore,
+      );
+      if (_disposed ||
+          state.roundId != currentRoundId ||
+          state.phase != ShakeGamePhase.finished) {
+        return;
+      }
+      state = state.copyWith(
+        submissionStatus: ScoreSubmissionStatus.saved,
+        clearSubmissionError: true,
+      );
+    } on ScoreValidationException catch (e) {
+      if (_disposed ||
+          state.roundId != currentRoundId ||
+          state.phase != ShakeGamePhase.finished) {
+        return;
+      }
+      state = state.copyWith(
+        submissionStatus: ScoreSubmissionStatus.error,
+        submissionError: e.message,
+      );
+    } catch (_) {
+      if (_disposed ||
+          state.roundId != currentRoundId ||
+          state.phase != ShakeGamePhase.finished) {
+        return;
+      }
+      state = state.copyWith(
+        submissionStatus: ScoreSubmissionStatus.error,
+        submissionError: genericSaveErrorMessage,
+      );
+    }
   }
 
   void _handleNoMotion(String message) {
@@ -271,6 +400,8 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       phase: ShakeGamePhase.noMotionData,
       liveIntensity: 0,
       motionErrorMessage: message,
+      submissionStatus: ScoreSubmissionStatus.idle,
+      clearSubmissionError: true,
     );
   }
 

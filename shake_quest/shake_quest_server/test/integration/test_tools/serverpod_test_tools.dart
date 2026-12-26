@@ -21,6 +21,8 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
 import 'package:serverpod_test/serverpod_test.dart' as _ist;
 import 'package:shake_quest_server/src/generated/greetings/greeting.dart'
     as _i0rsrm71;
+import 'package:shake_quest_server/src/generated/scores/score.dart'
+    as _ikasz59i;
 import 'package:shake_quest_server/src/generated/protocol.dart';
 import 'package:shake_quest_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -159,6 +161,8 @@ class TestEndpoints {
   late final _JwtRefreshEndpoint jwtRefresh;
 
   late final _GreetingEndpoint greeting;
+
+  late final _ScoreEndpoint score;
 }
 
 class _InternalTestEndpoints extends TestEndpoints
@@ -177,6 +181,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     greeting = _GreetingEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    score = _ScoreEndpoint(
       endpoints,
       serializationManager,
     );
@@ -667,6 +675,52 @@ class _GreetingEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_i0rsrm71.Greeting>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _ScoreEndpoint {
+  _ScoreEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_ikasz59i.Score> submitScore(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String nickname,
+    required int score,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'score',
+            method: 'submitScore',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'score',
+          methodName: 'submitScore',
+          parameters: _ist.testObjectToJson({
+            'nickname': nickname,
+            'score': score,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ikasz59i.Score>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

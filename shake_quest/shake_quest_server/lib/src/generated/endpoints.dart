@@ -18,6 +18,7 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
 import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
 import '../greetings/greeting_endpoint.dart' as _il624ik7;
+import '../scores/score_endpoint.dart' as _iqfj18wv;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -48,6 +49,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'greeting',
+          null,
+        ),
+      'score': _iqfj18wv.ScoreEndpoint()
+        ..initialize(
+          server,
+          'score',
           null,
         ),
     };
@@ -366,6 +373,37 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['greeting'] as _il624ik7.GreetingEndpoint).hello(
                     session,
                     params['name'],
+                  ),
+        ),
+      },
+    );
+    connectors['score'] = _is.EndpointConnector(
+      name: 'score',
+      endpoint: endpoints['score']!,
+      methodConnectors: {
+        'submitScore': _is.MethodConnector(
+          name: 'submitScore',
+          params: {
+            'nickname': _is.ParameterDescription(
+              name: 'nickname',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'score': _is.ParameterDescription(
+              name: 'score',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['score'] as _iqfj18wv.ScoreEndpoint).submitScore(
+                    session,
+                    nickname: params['nickname'],
+                    score: params['score'],
                   ),
         ),
       },

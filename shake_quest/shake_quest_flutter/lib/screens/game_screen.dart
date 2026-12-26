@@ -65,6 +65,9 @@ class GameScreen extends ConsumerWidget {
                           key: const ValueKey('phase_finished'),
                           nickname: nickname,
                           score: gameState.shakeCount,
+                          submissionStatus: gameState.submissionStatus,
+                          submissionError: gameState.submissionError,
+                          onRetrySave: gameNotifier.retryScoreSubmission,
                           onPlayAgain: gameNotifier.startGame,
                         ),
                         ShakeGamePhase.noMotionData => _NoMotionCard(
@@ -520,11 +523,17 @@ class _FinishedCard extends StatelessWidget {
     super.key,
     required this.nickname,
     required this.score,
+    required this.submissionStatus,
+    required this.submissionError,
+    required this.onRetrySave,
     required this.onPlayAgain,
   });
 
   final String nickname;
   final int score;
+  final ScoreSubmissionStatus submissionStatus;
+  final String? submissionError;
+  final VoidCallback onRetrySave;
   final VoidCallback onPlayAgain;
 
   @override
@@ -591,7 +600,7 @@ class _FinishedCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Nice run, $nickname! Score saving arrives in the next step.',
+            'Nice run, $nickname!',
             textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
@@ -600,7 +609,13 @@ class _FinishedCard extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          _SubmissionStatusBanner(
+            status: submissionStatus,
+            errorMessage: submissionError,
+            onRetry: onRetrySave,
+          ),
+          const SizedBox(height: 22),
           _TactileButton(
             key: const Key('play_again_button'),
             label: 'PLAY AGAIN',
@@ -610,6 +625,160 @@ class _FinishedCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _SubmissionStatusBanner extends StatelessWidget {
+  const _SubmissionStatusBanner({
+    required this.status,
+    required this.errorMessage,
+    required this.onRetry,
+  });
+
+  final ScoreSubmissionStatus status;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (status) {
+      ScoreSubmissionStatus.idle => const SizedBox.shrink(),
+      ScoreSubmissionStatus.saving => Container(
+        key: const Key('score_saving_status'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: ShakeQuestColors.ink.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: ShakeQuestColors.ink.withValues(alpha: 0.25),
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: ShakeQuestColors.ink,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Saving score…',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: ShakeQuestColors.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+      ScoreSubmissionStatus.saved => Container(
+        key: const Key('score_saved_status'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: ShakeQuestColors.teal.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: ShakeQuestColors.ink,
+            width: 2,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.cloud_done_rounded,
+              size: 18,
+              color: ShakeQuestColors.ink,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Score saved!',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: ShakeQuestColors.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+      ScoreSubmissionStatus.error => Container(
+        key: const Key('score_error_status'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: ShakeQuestColors.coralSoft,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: ShakeQuestColors.coral,
+            width: 2,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 18,
+                  color: ShakeQuestColors.coral,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorMessage ?? genericSaveErrorMessage,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: ShakeQuestColors.ink,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('retry_save_button'),
+                onPressed: onRetry,
+                style: TextButton.styleFrom(
+                  foregroundColor: ShakeQuestColors.ink,
+                  backgroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: const BorderSide(
+                      color: ShakeQuestColors.coral,
+                      width: 1.8,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: Text(
+                  'RETRY',
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    };
   }
 }
 

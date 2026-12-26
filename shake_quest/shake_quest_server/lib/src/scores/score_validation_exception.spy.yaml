@@ -1,0 +1,5 @@
+### Thrown when a submitted score fails server-side validation.
+exception: ScoreValidationException
+fields:
+  ### Human-readable explanation of what was invalid.
+  message: String

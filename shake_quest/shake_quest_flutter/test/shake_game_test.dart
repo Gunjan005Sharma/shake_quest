@@ -10,6 +10,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shake_quest/game/shake_detector.dart';
 import 'package:shake_quest/main.dart';
 import 'package:shake_quest/state/shake_game_provider.dart';
+import 'package:shake_quest_client/shake_quest_client.dart';
 
 void main() {
   setUpAll(() {
@@ -110,14 +111,27 @@ void main() {
   });
 
   group('GameScreen', () {
+    Score fakeScore(String nickname, int score) => Score(
+      id: 1,
+      nickname: nickname,
+      score: score,
+      createdAt: DateTime.utc(2026, 1, 1, 12, 0),
+    );
+
     Future<void> enterGame(
       WidgetTester tester,
-      Stream<AccelerometerEvent> stream,
-    ) async {
+      Stream<AccelerometerEvent> stream, {
+      ScoreSubmitter? submitter,
+    }) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             accelerometerStreamProvider.overrideWithValue(stream),
+            scoreSubmitterProvider.overrideWithValue(
+              submitter ??
+                  ({required nickname, required score}) async =>
+                      fakeScore(nickname, score),
+            ),
           ],
           child: const ShakeQuestApp(),
         ),
@@ -132,13 +146,22 @@ void main() {
     }
 
     testWidgets(
-      'runs countdown, counts live shakes, finishes with final score, '
+      'runs countdown, counts live shakes, submits once, shows saving/saved, '
       'cancels listener, and replays cleanly',
       (tester) async {
         final controller = StreamController<AccelerometerEvent>.broadcast();
         addTearDown(controller.close);
+        final pendingSave = Completer<Score>();
+        final submissions = <(String, int)>[];
 
-        await enterGame(tester, controller.stream);
+        await enterGame(
+          tester,
+          controller.stream,
+          submitter: ({required nickname, required score}) {
+            submissions.add((nickname, score));
+            return pendingSave.future;
+          },
+        );
         expect(find.text('READY TO SHAKE?'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('start_game_button')));
@@ -194,7 +217,7 @@ void main() {
           '2',
         );
 
-        // Complete the 10-second round.
+        // Complete the 10-second round -> saving state, submitted exactly once.
         await tester.pump(const Duration(seconds: 10));
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -203,7 +226,15 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('final_score'))).data,
           '2',
         );
+        expect(find.text('Saving score…'), findsOneWidget);
+        expect(submissions, [('Bolt', 2)]);
         expect(controller.hasListener, isFalse);
+
+        // Resolve save -> saved state, still only 1 submission.
+        pendingSave.complete(fakeScore('Bolt', 2));
+        await tester.pump();
+        expect(find.text('Score saved!'), findsOneWidget);
+        expect(submissions, hasLength(1));
 
         // Play again restarts countdown and attaches a fresh listener.
         await tester.tap(find.byKey(const Key('play_again_button')));
@@ -220,12 +251,83 @@ void main() {
     );
 
     testWidgets(
-      'shows clear message instead of score 0 when no motion data arrives',
+      'shows error state and retries saving when submission fails',
+      (tester) async {
+        final controller = StreamController<AccelerometerEvent>.broadcast();
+        addTearDown(controller.close);
+        var attempts = 0;
+
+        await enterGame(
+          tester,
+          controller.stream,
+          submitter: ({required nickname, required score}) async {
+            attempts += 1;
+            if (attempts == 1) {
+              throw Exception('Network down');
+            }
+            return fakeScore(nickname, score);
+          },
+        );
+
+        await tester.tap(find.byKey(const Key('start_game_button')));
+        await tester.pump();
+        controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
+        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(attempts, 1);
+        expect(find.text(genericSaveErrorMessage), findsOneWidget);
+        expect(find.byKey(const Key('retry_save_button')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('retry_save_button')));
+        await tester.pump();
+        expect(attempts, 2);
+        expect(find.text('Score saved!'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'shows server validation exception message and allows retry',
       (tester) async {
         final controller = StreamController<AccelerometerEvent>.broadcast();
         addTearDown(controller.close);
 
-        await enterGame(tester, controller.stream);
+        await enterGame(
+          tester,
+          controller.stream,
+          submitter: ({required nickname, required score}) async {
+            throw ScoreValidationException(
+              message: 'Score must be between 0 and 46.',
+            );
+          },
+        );
+
+        await tester.tap(find.byKey(const Key('start_game_button')));
+        await tester.pump();
+        controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
+        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text('Score must be between 0 and 46.'), findsOneWidget);
+        expect(find.byKey(const Key('retry_save_button')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'shows clear message and skips submit when no motion data arrives',
+      (tester) async {
+        final controller = StreamController<AccelerometerEvent>.broadcast();
+        addTearDown(controller.close);
+        var submitCalls = 0;
+
+        await enterGame(
+          tester,
+          controller.stream,
+          submitter: ({required nickname, required score}) async {
+            submitCalls += 1;
+            return fakeScore(nickname, score);
+          },
+        );
         await tester.tap(find.byKey(const Key('start_game_button')));
         await tester.pump();
 
@@ -240,6 +342,7 @@ void main() {
         expect(find.byKey(const Key('final_score')), findsNothing);
         expect(find.byKey(const Key('play_again_button')), findsOneWidget);
         expect(controller.hasListener, isFalse);
+        expect(submitCalls, 0);
       },
     );
 
@@ -248,8 +351,16 @@ void main() {
     ) async {
       final controller = StreamController<AccelerometerEvent>.broadcast();
       addTearDown(controller.close);
+      var submitCalls = 0;
 
-      await enterGame(tester, controller.stream);
+      await enterGame(
+        tester,
+        controller.stream,
+        submitter: ({required nickname, required score}) async {
+          submitCalls += 1;
+          return fakeScore(nickname, score);
+        },
+      );
       await tester.tap(find.byKey(const Key('start_game_button')));
       await tester.pump();
 
@@ -260,6 +371,7 @@ void main() {
       expect(find.text('NO MOTION DATA'), findsOneWidget);
       expect(find.text(motionSensorErrorMessage), findsOneWidget);
       expect(controller.hasListener, isFalse);
+      expect(submitCalls, 0);
     });
 
     testWidgets(
@@ -267,8 +379,16 @@ void main() {
       (tester) async {
         final controller = StreamController<AccelerometerEvent>.broadcast();
         addTearDown(controller.close);
+        final submissions = <(String, int)>[];
 
-        await enterGame(tester, controller.stream);
+        await enterGame(
+          tester,
+          controller.stream,
+          submitter: ({required nickname, required score}) async {
+            submissions.add((nickname, score));
+            return fakeScore(nickname, score);
+          },
+        );
         await tester.tap(find.byKey(const Key('start_game_button')));
         await tester.pump();
 
@@ -281,6 +401,8 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('final_score'))).data,
           '0',
         );
+        expect(submissions, [('Bolt', 0)]);
+        expect(find.text('Score saved!'), findsOneWidget);
         expect(controller.hasListener, isFalse);
       },
     );

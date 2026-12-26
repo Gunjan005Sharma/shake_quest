@@ -19,6 +19,7 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'package:shake_quest_client/src/protocol/greetings/greeting.dart'
     as _iz1gqpd2;
+import 'package:shake_quest_client/src/protocol/scores/score.dart' as _iw0muhpy;
 import 'protocol.dart' as _il2as5qe;
 
 /// By extending [EmailOtpIdpBaseEndpoint], the email identity provider
@@ -370,6 +371,30 @@ class EndpointGreeting extends _isc.EndpointRef {
       );
 }
 
+/// Endpoint for submitting ShakeQuest round scores.
+/// {@category Endpoint}
+class EndpointScore extends _isc.EndpointRef {
+  EndpointScore(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'score';
+
+  /// Validates and persists a player's round score.
+  ///
+  /// The timestamp [Score.createdAt] is always assigned on the server (UTC).
+  _ida.Future<_iw0muhpy.Score> submitScore({
+    required String nickname,
+    required int score,
+  }) => caller.callServerEndpoint<_iw0muhpy.Score>(
+    'score',
+    'submitScore',
+    {
+      'nickname': nickname,
+      'score': score,
+    },
+  );
+}
+
 class Modules {
   Modules(Client client) : _client = client;
 
@@ -414,6 +439,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointGreeting greeting = EndpointGreeting(this);
 
+  late final EndpointScore score = EndpointScore(this);
+
   late final Modules modules = Modules(this);
 
   @override
@@ -421,6 +448,7 @@ class Client extends _isc.ServerpodClientShared {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
     'greeting': greeting,
+    'score': score,
   };
 
   @override

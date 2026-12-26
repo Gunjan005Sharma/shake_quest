@@ -17,7 +17,11 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'greetings/greeting.dart' as _izw8z7ou;
+import 'scores/score.dart' as _i5mitje3;
+import 'scores/score_validation_exception.dart' as _i9vb2olb;
 export 'greetings/greeting.dart';
+export 'scores/score.dart';
+export 'scores/score_validation_exception.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -34,13 +38,21 @@ class Protocol extends _isc.SerializationManager
         this,
         types: const [
           _isc.getType<_izw8z7ou.Greeting>,
+          _isc.getType<_i5mitje3.Score>,
+          _isc.getType<_i9vb2olb.ScoreValidationException>,
           _isc.getType<_izw8z7ou.Greeting?>,
+          _isc.getType<_i5mitje3.Score?>,
+          _isc.getType<_i9vb2olb.ScoreValidationException?>,
         ],
         modules: const [
           _iaic.Protocol.new,
           _iacc.Protocol.new,
         ],
-        classNames: const ['Greeting'],
+        classNames: const [
+          'Greeting',
+          'Score',
+          'ScoreValidationException',
+        ],
       );
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -70,8 +82,23 @@ class Protocol extends _isc.SerializationManager
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
+    if (t == _i5mitje3.Score) {
+      return _i5mitje3.Score.fromJson(data) as T;
+    }
+    if (t == _i9vb2olb.ScoreValidationException) {
+      return _i9vb2olb.ScoreValidationException.fromJson(data) as T;
+    }
     if (t == _isc.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i5mitje3.Score?>()) {
+      return (data != null ? _i5mitje3.Score.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i9vb2olb.ScoreValidationException?>()) {
+      return (data != null
+              ? _i9vb2olb.ScoreValidationException.fromJson(data)
+              : null)
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -89,6 +116,8 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _izw8z7ou.Greeting => 'Greeting',
+      _i5mitje3.Score => 'Score',
+      _i9vb2olb.ScoreValidationException => 'ScoreValidationException',
       _ => null,
     };
   }
@@ -105,6 +134,10 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _izw8z7ou.Greeting():
         return 'Greeting';
+      case _i5mitje3.Score():
+        return 'Score';
+      case _i9vb2olb.ScoreValidationException():
+        return 'ScoreValidationException';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -129,6 +162,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
+    }
+    if (dataClassName == 'Score') {
+      return deserialize<_i5mitje3.Score>(data['data']);
+    }
+    if (dataClassName == 'ScoreValidationException') {
+      return deserialize<_i9vb2olb.ScoreValidationException>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({
