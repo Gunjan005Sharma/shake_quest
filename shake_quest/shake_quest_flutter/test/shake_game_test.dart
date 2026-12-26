@@ -122,6 +122,7 @@ void main() {
       WidgetTester tester,
       Stream<AccelerometerEvent> stream, {
       ScoreSubmitter? submitter,
+      VibrateCallback? onVibrate,
     }) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -132,6 +133,7 @@ void main() {
                   ({required nickname, required score}) async =>
                       fakeScore(nickname, score),
             ),
+            vibratorProvider.overrideWithValue(onVibrate ?? (_) {}),
           ],
           child: const ShakeQuestApp(),
         ),
@@ -146,13 +148,14 @@ void main() {
     }
 
     testWidgets(
-      'runs countdown, counts live shakes, submits once, shows saving/saved, '
-      'cancels listener, and replays cleanly',
+      'shows 3-2-1-GO countdown without counting shakes, vibrates on '
+      'counted shakes and time up, submits once, and replays cleanly',
       (tester) async {
         final controller = StreamController<AccelerometerEvent>.broadcast();
         addTearDown(controller.close);
         final pendingSave = Completer<Score>();
         final submissions = <(String, int)>[];
+        final vibrations = <int>[];
 
         await enterGame(
           tester,
@@ -161,6 +164,7 @@ void main() {
             submissions.add((nickname, score));
             return pendingSave.future;
           },
+          onVibrate: vibrations.add,
         );
         expect(find.text('READY TO SHAKE?'), findsOneWidget);
 
@@ -176,23 +180,57 @@ void main() {
         await tester.pump();
         expect(find.text('Motion sensor active'), findsOneWidget);
 
-        // Finish 3-second countdown.
+        // Shakes during 3, 2, 1, GO must not count or vibrate.
         await tester.pump(const Duration(seconds: 1));
         expect(find.text('2'), findsOneWidget);
+        controller.add(
+          AccelerometerEvent(
+            30,
+            9.81,
+            0,
+            baseTime.add(const Duration(milliseconds: 1000)),
+          ),
+        );
+        await tester.pump();
+
         await tester.pump(const Duration(seconds: 1));
         expect(find.text('1'), findsOneWidget);
-        await tester.pump(const Duration(seconds: 1));
 
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('GO'), findsOneWidget);
+        expect(find.byKey(const Key('game_timer')), findsNothing);
+        controller.add(
+          AccelerometerEvent(
+            30,
+            9.81,
+            0,
+            baseTime.add(const Duration(milliseconds: 3000)),
+          ),
+        );
+        await tester.pump();
+        expect(vibrations, isEmpty);
+
+        // Playing begins after GO.
+        await tester.pump(const Duration(seconds: 1));
         expect(find.text('SHAKE!'), findsOneWidget);
         expect(find.byKey(const Key('live_shake_count')), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('live_shake_count'))).data,
+          '0',
+        );
+        expect(
+          tester.widget<Text>(find.byKey(const Key('game_timer'))).data,
+          '10.0s',
+        );
 
         // Send 2 shakes separated by cooldown + 1 duplicate inside cooldown.
+        final playStart = baseTime.add(const Duration(milliseconds: 4000));
         controller.add(
           AccelerometerEvent(
             28,
             9.81,
             0,
-            baseTime.add(const Duration(milliseconds: 100)),
+            playStart.add(const Duration(milliseconds: 100)),
           ),
         );
         controller.add(
@@ -200,7 +238,7 @@ void main() {
             -28,
             9.81,
             0,
-            baseTime.add(const Duration(milliseconds: 180)),
+            playStart.add(const Duration(milliseconds: 180)),
           ),
         );
         controller.add(
@@ -208,7 +246,7 @@ void main() {
             30,
             9.81,
             0,
-            baseTime.add(const Duration(milliseconds: 450)),
+            playStart.add(const Duration(milliseconds: 450)),
           ),
         );
         await tester.pump();
@@ -216,8 +254,9 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('live_shake_count'))).data,
           '2',
         );
+        expect(vibrations, [shakeVibrationMs, shakeVibrationMs]);
 
-        // Complete the 10-second round -> saving state, submitted exactly once.
+        // Complete the 10-second round -> time-up vibration + saving state.
         await tester.pump(const Duration(seconds: 10));
         await tester.pump(const Duration(milliseconds: 300));
 
@@ -226,6 +265,11 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('final_score'))).data,
           '2',
         );
+        expect(vibrations, [
+          shakeVibrationMs,
+          shakeVibrationMs,
+          timeUpVibrationMs,
+        ]);
         expect(find.text('Saving score…'), findsOneWidget);
         expect(submissions, [('Bolt', 2)]);
         expect(controller.hasListener, isFalse);
@@ -242,11 +286,41 @@ void main() {
         expect(find.text('3'), findsOneWidget);
         expect(controller.hasListener, isTrue);
 
-        // Changing nickname stops the listener cleanly.
+        // Changing nickname stops the listener and cancels countdown cleanly.
         await tester.tap(find.byKey(const Key('change_nickname_button')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(controller.hasListener, isFalse);
+      },
+    );
+
+    testWidgets(
+      'leaving to leaderboard during countdown cancels countdown and sensor',
+      (tester) async {
+        final controller = StreamController<AccelerometerEvent>.broadcast();
+        addTearDown(controller.close);
+        final vibrations = <int>[];
+
+        await enterGame(
+          tester,
+          controller.stream,
+          onVibrate: vibrations.add,
+        );
+
+        await tester.tap(find.byKey(const Key('start_game_button')));
+        await tester.pump();
+        expect(find.text('3'), findsOneWidget);
+        expect(controller.hasListener, isTrue);
+
+        // Navigate away during countdown.
+        await tester.tap(find.byKey(const Key('game_leaderboard_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(controller.hasListener, isFalse);
+
+        // Advance well past countdown + round; nothing should fire.
+        await tester.pump(const Duration(seconds: 15));
+        expect(vibrations, isEmpty);
       },
     );
 
@@ -272,7 +346,7 @@ void main() {
         await tester.tap(find.byKey(const Key('start_game_button')));
         await tester.pump();
         controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
-        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(seconds: 14));
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(attempts, 1);
@@ -305,7 +379,7 @@ void main() {
         await tester.tap(find.byKey(const Key('start_game_button')));
         await tester.pump();
         controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
-        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(seconds: 14));
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.text('Score must be between 0 and 46.'), findsOneWidget);
@@ -331,8 +405,8 @@ void main() {
         await tester.tap(find.byKey(const Key('start_game_button')));
         await tester.pump();
 
-        // Advance past countdown and into the playing phase.
-        await tester.pump(const Duration(seconds: 3));
+        // Advance past 3-2-1-GO countdown and into the playing phase.
+        await tester.pump(const Duration(seconds: 4));
         // Emit only the all-zero fallback event (like unsupported web browsers).
         controller.add(AccelerometerEvent(0, 0, 0, DateTime(2026, 1, 1)));
         await tester.pump(const Duration(seconds: 2));
@@ -393,7 +467,7 @@ void main() {
         await tester.pump();
 
         controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
-        await tester.pump(const Duration(seconds: 13));
+        await tester.pump(const Duration(seconds: 14));
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.text('FINAL SCORE'), findsOneWidget);

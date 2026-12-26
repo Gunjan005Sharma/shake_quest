@@ -6,9 +6,12 @@ import 'package:shake_quest_client/shake_quest_client.dart';
 
 import '../client.dart';
 import '../game/shake_detector.dart';
+import '../game/vibrator.dart';
 import 'nickname_provider.dart';
 
 const int shakeCountdownSeconds = 3;
+const int shakeVibrationMs = 40;
+const int timeUpVibrationMs = 300;
 const Duration shakeRoundDuration = Duration(seconds: 10);
 const Duration shakeNoMotionTimeout = Duration(seconds: 2);
 const Duration shakeTickInterval = Duration(milliseconds: 100);
@@ -45,6 +48,8 @@ typedef ScoreSubmitter =
       required String nickname,
       required int score,
     });
+
+typedef VibrateCallback = void Function(int durationMs);
 
 class ShakeGameState {
   const ShakeGameState({
@@ -118,6 +123,9 @@ final accelerometerStreamProvider = Provider<Stream<AccelerometerEvent>>(
   ),
 );
 
+/// Triggers device vibration (browser Vibration API on web, no-op otherwise).
+final vibratorProvider = Provider<VibrateCallback>((ref) => vibrateMs);
+
 /// Submits a finished round score to the Serverpod backend.
 final scoreSubmitterProvider = Provider<ScoreSubmitter>(
   (ref) => ({required String nickname, required int score}) {
@@ -176,7 +184,7 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       }
 
       final next = state.countdownRemaining - 1;
-      if (next <= 0) {
+      if (next < 0) {
         timer.cancel();
         _countdownTimer = null;
         _beginPlaying();
@@ -257,6 +265,10 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       shakeCount: result.didShake ? state.shakeCount + 1 : state.shakeCount,
       liveIntensity: result.didShake ? 1.0 : normalizedIntensity,
     );
+
+    if (result.didShake) {
+      ref.read(vibratorProvider)(shakeVibrationMs);
+    }
   }
 
   void _beginPlaying() {
@@ -325,6 +337,7 @@ class ShakeGameNotifier extends Notifier<ShakeGameState> {
       submissionStatus: ScoreSubmissionStatus.idle,
       clearSubmissionError: true,
     );
+    ref.read(vibratorProvider)(timeUpVibrationMs);
     unawaited(_submitCurrentScore());
   }
 

@@ -168,7 +168,7 @@ void main() {
       await tester.tap(find.byKey(const Key('start_game_button')));
       await tester.pump();
       controller.add(AccelerometerEvent(0, 9.81, 0, DateTime(2026, 1, 1)));
-      await tester.pump(const Duration(seconds: 13));
+      await tester.pump(const Duration(seconds: 14));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('FINAL SCORE'), findsOneWidget);
 

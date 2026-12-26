@@ -353,10 +353,10 @@ class _CountdownCard extends StatelessWidget {
                 ],
               ),
               child: Text(
-                '$secondsRemaining',
+                secondsRemaining > 0 ? '$secondsRemaining' : 'GO',
                 style: theme.textTheme.displayLarge?.copyWith(
                   color: ShakeQuestColors.ink,
-                  fontSize: 64,
+                  fontSize: secondsRemaining > 0 ? 64 : 46,
                   height: 1,
                 ),
               ),
