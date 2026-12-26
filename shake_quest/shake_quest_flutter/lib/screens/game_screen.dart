@@ -8,6 +8,7 @@ import '../state/nickname_provider.dart';
 import '../state/shake_game_provider.dart';
 import '../theme/shake_quest_theme.dart';
 import '../widgets/seismic_backdrop.dart';
+import '../widgets/share_score_button.dart';
 import 'leaderboard_screen.dart';
 
 /// Feature 2 screen: 3-second countdown, 10-second shake sprint with live
@@ -661,6 +662,8 @@ class _FinishedCard extends StatelessWidget {
             icon: Icons.replay_rounded,
             onPressed: onPlayAgain,
           ),
+          const SizedBox(height: 12),
+          ShareScoreButton(score: score),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const Key('finished_leaderboard_button'),
