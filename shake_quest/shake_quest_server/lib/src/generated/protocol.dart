@@ -17,6 +17,8 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'package:shake_quest_server/src/generated/scores/score.dart'
+    as _ikasz59i;
 import 'greetings/greeting.dart' as _izw8z7ou;
 import 'scores/score.dart' as _i5mitje3;
 import 'scores/score_validation_exception.dart' as _i9vb2olb;
@@ -43,6 +45,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_izw8z7ou.Greeting?>,
           _is.getType<_i5mitje3.Score?>,
           _is.getType<_i9vb2olb.ScoreValidationException?>,
+          _is.getType<List<_ikasz59i.Score>>,
         ],
         modules: const [
           _iais.Protocol.new,
@@ -145,6 +148,10 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null
               ? _i9vb2olb.ScoreValidationException.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == List<_ikasz59i.Score>) {
+      return (data as List).map((e) => deserialize<_ikasz59i.Score>(e)).toList()
           as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(

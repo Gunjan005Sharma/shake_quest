@@ -371,7 +371,7 @@ class EndpointGreeting extends _isc.EndpointRef {
       );
 }
 
-/// Endpoint for submitting ShakeQuest round scores.
+/// Endpoint for submitting and reading ShakeQuest round scores.
 /// {@category Endpoint}
 class EndpointScore extends _isc.EndpointRef {
   EndpointScore(_isc.EndpointCaller caller) : super(caller);
@@ -393,6 +393,16 @@ class EndpointScore extends _isc.EndpointRef {
       'score': score,
     },
   );
+
+  /// Returns the top 10 scores, highest first.
+  ///
+  /// For equal scores, the earlier [Score.createdAt] comes first.
+  _ida.Future<List<_iw0muhpy.Score>> getTopScores() =>
+      caller.callServerEndpoint<List<_iw0muhpy.Score>>(
+        'score',
+        'getTopScores',
+        {},
+      );
 }
 
 class Modules {

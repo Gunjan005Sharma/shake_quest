@@ -16,6 +16,7 @@ import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'package:shake_quest_client/src/protocol/scores/score.dart' as _iw0muhpy;
 import 'greetings/greeting.dart' as _izw8z7ou;
 import 'scores/score.dart' as _i5mitje3;
 import 'scores/score_validation_exception.dart' as _i9vb2olb;
@@ -43,6 +44,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_izw8z7ou.Greeting?>,
           _isc.getType<_i5mitje3.Score?>,
           _isc.getType<_i9vb2olb.ScoreValidationException?>,
+          _isc.getType<List<_iw0muhpy.Score>>,
         ],
         modules: const [
           _iaic.Protocol.new,
@@ -98,6 +100,10 @@ class Protocol extends _isc.SerializationManager
       return (data != null
               ? _i9vb2olb.ScoreValidationException.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == List<_iw0muhpy.Score>) {
+      return (data as List).map((e) => deserialize<_iw0muhpy.Score>(e)).toList()
           as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(

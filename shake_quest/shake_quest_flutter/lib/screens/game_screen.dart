@@ -8,6 +8,7 @@ import '../state/nickname_provider.dart';
 import '../state/shake_game_provider.dart';
 import '../theme/shake_quest_theme.dart';
 import '../widgets/seismic_backdrop.dart';
+import 'leaderboard_screen.dart';
 
 /// Feature 2 screen: 3-second countdown, 10-second shake sprint with live
 /// shake count, final score, no-motion-data fallback, and replay flow.
@@ -16,10 +17,28 @@ class GameScreen extends ConsumerWidget {
 
   final String nickname;
 
+  void _openLeaderboard(
+    BuildContext context,
+    ShakeGamePhase phase,
+    ShakeGameNotifier gameNotifier,
+  ) {
+    if (phase == ShakeGamePhase.countdown || phase == ShakeGamePhase.playing) {
+      gameNotifier.stopAndReset();
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const LeaderboardScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gameState = ref.watch(shakeGameProvider);
     final gameNotifier = ref.read(shakeGameProvider.notifier);
+
+    void openLeaderboard() =>
+        _openLeaderboard(context, gameState.phase, gameNotifier);
 
     return Scaffold(
       body: SeismicBackdrop(
@@ -34,6 +53,7 @@ class GameScreen extends ConsumerWidget {
                   children: [
                     _HeaderRow(
                       nickname: nickname,
+                      onOpenLeaderboard: openLeaderboard,
                       onChangeNickname: () {
                         gameNotifier.stopAndReset();
                         ref.read(nicknameProvider.notifier).clear();
@@ -68,6 +88,7 @@ class GameScreen extends ConsumerWidget {
                           submissionStatus: gameState.submissionStatus,
                           submissionError: gameState.submissionError,
                           onRetrySave: gameNotifier.retryScoreSubmission,
+                          onOpenLeaderboard: openLeaderboard,
                           onPlayAgain: gameNotifier.startGame,
                         ),
                         ShakeGamePhase.noMotionData => _NoMotionCard(
@@ -93,10 +114,12 @@ class GameScreen extends ConsumerWidget {
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.nickname,
+    required this.onOpenLeaderboard,
     required this.onChangeNickname,
   });
 
   final String nickname;
+  final VoidCallback onOpenLeaderboard;
   final VoidCallback onChangeNickname;
 
   @override
@@ -138,7 +161,21 @@ class _HeaderRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('game_leaderboard_button'),
+          tooltip: 'Leaderboard',
+          onPressed: onOpenLeaderboard,
+          style: IconButton.styleFrom(
+            foregroundColor: ShakeQuestColors.voltageLime,
+            side: const BorderSide(
+              color: ShakeQuestColors.gridLine,
+              width: 1.5,
+            ),
+          ),
+          icon: const Icon(Icons.leaderboard_rounded, size: 19),
+        ),
+        const SizedBox(width: 6),
         TextButton.icon(
           key: const Key('change_nickname_button'),
           onPressed: onChangeNickname,
@@ -526,6 +563,7 @@ class _FinishedCard extends StatelessWidget {
     required this.submissionStatus,
     required this.submissionError,
     required this.onRetrySave,
+    required this.onOpenLeaderboard,
     required this.onPlayAgain,
   });
 
@@ -534,6 +572,7 @@ class _FinishedCard extends StatelessWidget {
   final ScoreSubmissionStatus submissionStatus;
   final String? submissionError;
   final VoidCallback onRetrySave;
+  final VoidCallback onOpenLeaderboard;
   final VoidCallback onPlayAgain;
 
   @override
@@ -621,6 +660,28 @@ class _FinishedCard extends StatelessWidget {
             label: 'PLAY AGAIN',
             icon: Icons.replay_rounded,
             onPressed: onPlayAgain,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('finished_leaderboard_button'),
+            onPressed: onOpenLeaderboard,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: ShakeQuestColors.ink,
+              side: const BorderSide(color: ShakeQuestColors.ink, width: 2),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.leaderboard_rounded, size: 19),
+            label: Text(
+              'LEADERBOARD',
+              style: GoogleFonts.unbounded(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+            ),
           ),
         ],
       ),

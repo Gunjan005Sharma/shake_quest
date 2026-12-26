@@ -406,6 +406,16 @@ class Endpoints extends _is.EndpointDispatch {
                     score: params['score'],
                   ),
         ),
+        'getTopScores': _is.MethodConnector(
+          name: 'getTopScores',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['score'] as _iqfj18wv.ScoreEndpoint)
+                  .getTopScores(session),
+        ),
       },
     );
   }
