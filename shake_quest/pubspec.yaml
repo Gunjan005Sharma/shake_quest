@@ -1,0 +1,11 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.12.2'
+
+workspace:
+  - shake_quest_client
+  - shake_quest_server
+  - shake_quest_flutter
+

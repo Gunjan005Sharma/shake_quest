@@ -1,0 +1,30 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: shake_quest
+      POSTGRES_PASSWORD: "fJtRUTE-c0OlnU0rk3qEjOe3Bxxxxk9H"
+    volumes:
+      - shake_quest_data:/var/lib/postgresql/data
+
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: shake_quest_test
+      POSTGRES_PASSWORD: "jwhtl90lZXm4oKzExTQ7EFjMxbfnEBdo"
+    volumes:
+      - shake_quest_test_data:/var/lib/postgresql/data
+
+
+volumes:
+  shake_quest_data:
+  shake_quest_test_data:
