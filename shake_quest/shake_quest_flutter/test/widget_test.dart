@@ -31,13 +31,13 @@ void main() {
     await tester.tap(find.byKey(const Key('continue_button')));
     await pumpPastTransition(tester);
     expect(find.text('Please enter a nickname to start.'), findsOneWidget);
-    expect(find.text('Game coming soon'), findsNothing);
+    expect(find.text('READY TO SHAKE?'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('nickname_field')), '   ');
     await tester.tap(find.byKey(const Key('continue_button')));
     await pumpPastTransition(tester);
     expect(find.text('Please enter a nickname to start.'), findsOneWidget);
-    expect(find.text('Game coming soon'), findsNothing);
+    expect(find.text('READY TO SHAKE?'), findsNothing);
   });
 
   testWidgets('shows error when nickname is shorter than 2 characters', (
@@ -54,7 +54,7 @@ void main() {
       find.text('Nickname must be at least 2 characters.'),
       findsOneWidget,
     );
-    expect(find.text('Game coming soon'), findsNothing);
+    expect(find.text('READY TO SHAKE?'), findsNothing);
   });
 
   testWidgets('shows error when nickname is longer than 20 characters', (
@@ -76,10 +76,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('continue_button')));
     await pumpPastTransition(tester);
-    expect(find.text('Game coming soon'), findsNothing);
+    expect(find.text('READY TO SHAKE?'), findsNothing);
   });
 
-  testWidgets('accepts 2-character nickname and shows Game coming soon', (
+  testWidgets('accepts 2-character nickname and shows game screen', (
     tester,
   ) async {
     await tester.pumpWidget(buildApp());
@@ -89,8 +89,8 @@ void main() {
     await tester.tap(find.byKey(const Key('continue_button')));
     await pumpPastTransition(tester);
 
-    expect(find.text('Game coming soon'), findsOneWidget);
-    expect(find.text('PLAYER: Jo'), findsOneWidget);
+    expect(find.text('READY TO SHAKE?'), findsOneWidget);
+    expect(find.text('Jo'), findsOneWidget);
   });
 
   testWidgets(
@@ -109,8 +109,8 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.go);
       await pumpPastTransition(tester);
 
-      expect(find.text('Game coming soon'), findsOneWidget);
-      expect(find.text('PLAYER: $twentyChars'), findsOneWidget);
+      expect(find.text('READY TO SHAKE?'), findsOneWidget);
+      expect(find.text(twentyChars), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('change_nickname_button')));
       await pumpPastTransition(tester);

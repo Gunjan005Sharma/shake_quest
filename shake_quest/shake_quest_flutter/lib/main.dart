@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'client.dart';
-import 'screens/game_coming_soon_screen.dart';
+import 'screens/game_screen.dart';
 import 'screens/nickname_screen.dart';
 import 'state/nickname_provider.dart';
 import 'theme/shake_quest_theme.dart';
@@ -59,8 +59,8 @@ class _ShakeQuestHomeState extends ConsumerState<ShakeQuestHome> {
               key: const ValueKey('nickname_screen'),
               initialNickname: _lastNickname,
             )
-          : GameComingSoonScreen(
-              key: const ValueKey('coming_soon_screen'),
+          : GameScreen(
+              key: const ValueKey('game_screen'),
               nickname: nickname,
             ),
     );
